@@ -320,27 +320,26 @@ class dashactivity extends Module
         $websites = [$direct_link => 0];
 
         $result = Db::getInstance()->ExecuteS('
-            SELECT http_referer
+            SELECT SUBSTRING_INDEX(http_referer, "/", 3) AS referer, COUNT(*) AS visits
             FROM ' . _DB_PREFIX_ . 'connections
             WHERE date_add BETWEEN "' . pSQL($date_from) . '" AND "' . pSQL($date_to) . '"
             ' . Shop::addSqlRestriction() . '
-            LIMIT ' . (int) $limit
+            GROUP BY referer'
         );
         foreach ($result as $row) {
-            if (!isset($row['http_referer']) || empty($row['http_referer'])) {
-                ++$websites[$direct_link];
+            if (empty($row['referer'])) {
+                $websites[$direct_link] += (int) $row['visits'];
             } else {
-                $website = preg_replace('/^www./', '', parse_url($row['http_referer'], PHP_URL_HOST));
+                $website = preg_replace('/^www./', '', (string) parse_url($row['referer'], PHP_URL_HOST));
                 if (!isset($websites[$website])) {
-                    $websites[$website] = 1;
-                } else {
-                    ++$websites[$website];
+                    $websites[$website] = 0;
                 }
+                $websites[$website] += (int) $row['visits'];
             }
         }
         arsort($websites);
 
-        return $websites;
+        return array_slice($websites, 0, (int) $limit, true);
     }
 
     public function renderConfigForm()
